@@ -297,7 +297,7 @@ $('btn-importa').addEventListener('click', () => {
     const c = clienteDi(reportCorrente);
     const sorgenti = c ? [c] : clienti;
     impPiani = [];
-    sorgenti.forEach(cl => getPiani(cl.data).forEach(p => impPiani.push({ etichetta: sorgenti.length > 1 ? `${cl.clientName} · ${p.nome}` : p.nome, videos: p.videos })));
+    sorgenti.forEach(cl => getPiani(cl.data).forEach(p => impPiani.push({ etichetta: sorgenti.length > 1 ? `${cl.clientName} · ${p.nome}` : p.nome, videos: p.videos.filter(v => v.type !== 'REC') })));
     if (!impPiani.length) { avviso('Questo cliente non ha ancora piani editoriali.'); return; }
     // preseleziono il piano che ha lo stesso periodo del report (es. "Agosto 26")
     const per = periodo(reportCorrente.title); let sel = 0;

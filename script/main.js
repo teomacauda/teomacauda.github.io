@@ -60,7 +60,7 @@ function costruisciUso() {
     uso = {};
     clienti.forEach(c => getPiani(c.data).forEach(p => p.videos.forEach((v, i) => {
         const s = scriptSlugDaLink(v.scriptLink);
-        if (!s) return;
+        if (!s || v.type === 'REC') return;
         (uso[s] = uso[s] || []).push({ cliente: c, piano: p.nome, pianoId: p.id, indice: i, data: v.date || '', stato: v.status || '', titolo: v.title || '' });
     })));
 }
@@ -277,7 +277,8 @@ function renderCollega() {
     const blocco = (c) => {
         const piani = getPiani(c.data);
         if (!piani.length) return `<p class="lk-vuoto">${esc(c.clientName)} non ha ancora piani editoriali.</p>`;
-        return piani.map(p => `<div class="lk-piano"><h5>${esc(p.nome)}</h5>${p.videos.length ? p.videos.map((v, i) => {
+        return piani.map(p => `<div class="lk-piano"><h5>${esc(p.nome)}</h5>${p.videos.some(v => v.type !== 'REC') ? p.videos.map((v, i) => {
+            if (v.type === 'REC') return '';
             const s = scriptSlugDaLink(v.scriptLink), mio_ = s && s === slug, altro = s && s !== slug;
             const azione = mio_ ? `<span class="lk-ok">Collegato</span><button type="button" class="btn v s lk-btn" data-az="scollega" data-cid="${esc(c.id)}" data-pid="${esc(p.id)}" data-i="${i}" data-titolo="${esc(v.title || '')}">Scollega</button>`
                 : `<button type="button" class="btn ${altro ? 'v ' : ''}s lk-btn" data-az="collega" data-cid="${esc(c.id)}" data-pid="${esc(p.id)}" data-i="${i}" data-titolo="${esc(v.title || '')}" data-altro="${altro ? '1' : ''}">${altro ? 'Sostituisci' : 'Collega'}</button>`;

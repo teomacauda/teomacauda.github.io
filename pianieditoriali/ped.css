@@ -326,3 +326,19 @@
 .pk-vuoto { margin: 8px 4px; color: var(--testo-2); font-size: .9rem; }
 
 #det-az .btn { min-width: 150px; }
+
+/* giorno di registrazione (REC): arancione pieno con il ciak */
+.pillola.rec-pill { color: #000; background: var(--arancio); border-color: var(--arancio); font-weight: 800; letter-spacing: .04em; }
+.rc.rec, .kc.rec, .cm.rec { border: 1.5px solid var(--arancio); background: rgba(218,85,18,.16); }
+.gg .ev.rec { background: var(--arancio); color: #000; border: 0; font-weight: 800; font-size: .76rem; padding: 6px 8px; }
+.gg .ev.rec svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.gg .punti i.rec { width: 14px; height: 6px; border-radius: 3px; background: var(--arancio); box-shadow: 0 0 8px var(--arancio); }
+.rec-fascia { grid-column: 1 / -1; padding: 14px; border-radius: 24px; min-width: 0; }
+.rec-fascia h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: .82rem; text-transform: uppercase; }
+.rec-fascia h4 svg { width: 16px; height: 16px; fill: none; stroke: var(--arancio); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.rec-fascia .lista { display: flex; gap: 10px; flex-wrap: wrap; }
+.rec-fascia .kc { width: 260px; }
+.rec-fascia .kc .k-r3 { justify-content: flex-end; }
+.rec-fascia .kc.passata { opacity: .5; }
+.duo.uno { grid-template-columns: 1fr; }
+

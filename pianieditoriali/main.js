@@ -67,6 +67,7 @@ const P = {
     alert: '<path d="M12 3.5l9.5 16.5h-19z"/><path d="M12 10v4.5M12 17.5v.01"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     users: '<circle cx="9" cy="8.5" r="3.6"/><path d="M2.8 20c.4-3.5 3-5.6 6.2-5.6s5.8 2.1 6.2 5.6"/>',
+    ciak: '<path d="M4 11h16v7.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z"/><path d="M4 11 3.2 7.4 18.6 4l.8 3.6z"/><path d="M8 6.4l2.6 3.1M13 5.3l2.6 3.1"/>',
     spark: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>'
 };
 const ic = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
@@ -86,8 +87,11 @@ const TYPE_OPTIONS = [
     { id: "YT Shorts", label: "YT Shorts", color: "#F87171", icon: ic('playCircle') },
     { id: "Video YT", label: "Video YT", color: "#EF4444", icon: ic('play') },
     { id: "Storia", label: "Storia", color: "#FBBF24", icon: ic('clock') },
-    { id: "Post", label: "Post", color: "#818CF8", icon: ic('image') }
+    { id: "Post", label: "Post", color: "#818CF8", icon: ic('image') },
+    { id: "REC", label: "REC", color: "#DA5512", icon: ic('ciak') }     // giorno di registrazione: un appuntamento, non un contenuto (niente stato né script)
 ];
+const isRec = (v) => !!v && v.type === 'REC';
+const soloContenuti = (videos) => videos.filter(v => !isRec(v));
 
 function normStatus(s) { return s === "In Scrittura" ? "Scrittura" : s; }
 function denormStatus(id) { return id === "Scrittura" ? "In Scrittura" : id; }
@@ -317,8 +321,11 @@ function relativa(video) {
     const p = parseData(video.date);
     if (!p || p.asap || normStatus(video.status) === 'Pubblicato') return '';
     const n = diffGiorni(p.date);
-    return `<em class="${n < 0 ? 'tardi' : ''}">${relLabel(n)}</em>`;
+    return `<em class="${n < 0 && !isRec(video) ? 'tardi' : ''}">${relLabel(n)}</em>`;
 }
+const oraDi = (video) => { const p = parseData(video.date); return p && !p.asap && p.h !== null ? `${pad2(p.h)}:${pad2(p.min)}` : ''; };
+const nomeRec = (video) => oraDi(video) ? `REC ${oraDi(video)}` : 'REC';
+const quandoOrdine = (video) => { const p = parseData(video.date); return p && !p.asap ? p.date.getTime() : Infinity; };
 
 // ---------- barra e routing ----------
 let rawCaricato = false;
@@ -430,7 +437,7 @@ function renderCliente(admin, piani) {
     grid.hidden = vuoto;
     const R = 24, C = 2 * Math.PI * R;
     piani.forEach(p => {
-        const videos = p.videos;
+        const videos = soloContenuti(p.videos);
         const ready = videos.filter(v => v.status === 'Pronto' || v.status === 'Pubblicato').length;
         const percent = videos.length > 0 ? Math.round((ready / videos.length) * 100) : 0;
         const prossimo = videos.map(v => ({ v, p: parseData(v.date) })).filter(o => o.p && !o.p.asap && normStatus(o.v.status) !== 'Pubblicato' && sod(o.p.date) >= oggi).sort((a, b) => a.p.date - b.p.date)[0];
@@ -572,6 +579,7 @@ function badgeStato(video, admin) {
 }
 function badgeTipo(video, admin) {
     const t = typeInfo(video.type);
+    if (isRec(video)) return `<span class="pillola rec-pill ${admin ? 'cl ty-trg' : ''}">${t.icon}<span>${nomeRec(video)}</span></span>`;
     return `<span class="pillola ${admin ? 'cl ty-trg' : ''}" style="color:${t.color};background:${t.color}1a;border-color:${t.color}4d">${t.icon}<span>${t.label}</span></span>`;
 }
 function traccia(video) {
@@ -600,6 +608,14 @@ function setTypeField(id) {
     const t = typeInfo(id);
     $('video-type-field').dataset.selected = id;
     $('video-type-field-display').innerHTML = `<span style="color:${t.color};display:inline-flex">${t.icon}</span><span>${t.label}</span>`;
+    // registrazione: restano solo titolo, giorno e ora
+    const rec = t.id === 'REC';
+    $('video-status-field').parentElement.hidden = rec;
+    $('video-type-field').closest('.duo').classList.toggle('uno', rec);
+    $('video-script-link').parentElement.hidden = rec;
+    $('video-date-asap-toggle').hidden = rec;
+    if (rec) setAsapActive(false);
+    $('add-video-submit-btn').textContent = rec ? 'Salva REC' : (editingVideoIndex !== null ? 'Aggiorna contenuto' : 'Salva contenuto');
 }
 function setStatusField(id) {
     const s = STATUS_COLUMNS.find(c => c.id === id) || STATUS_COLUMNS[0];
@@ -722,7 +738,8 @@ $('video-date-field').addEventListener('click', function () { openDatePicker(thi
 $('video-time-field').addEventListener('click', function () { openTimePicker(this); });
 
 // ---------- riepilogo in cima ----------
-function renderRiepilogo(videos, admin) {
+function renderRiepilogo(tutti, admin) {
+    const videos = soloContenuti(tutti);
     const oggi = sod(new Date());
     const items = videos.map((v, i) => ({ v, i, p: parseData(v.date) }));
     const pubb = (x) => normStatus(x.v.status) === 'Pubblicato';
@@ -789,8 +806,9 @@ function renderVideoTable(allVideos, isAdmin) {
     renderRiepilogo(allVideos, isAdmin);
 
     // filtri per stato
-    const counts = { 'Tutti': allVideos.length };
-    STATUS_COLUMNS.forEach(c => { counts[c.id] = allVideos.filter(v => normStatus(v.status) === c.id).length; });
+    const contenuti = soloContenuti(allVideos);
+    const counts = { 'Tutti': contenuti.length };
+    STATUS_COLUMNS.forEach(c => { counts[c.id] = contenuti.filter(v => normStatus(v.status) === c.id).length; });
     const chip = (id, label) => {
         const b = document.createElement('button');
         b.type = 'button'; b.className = `chipf ${activeStatusFilter === id ? 'on' : ''}`;
@@ -802,7 +820,9 @@ function renderVideoTable(allVideos, isAdmin) {
     STATUS_COLUMNS.forEach(c => filtersEl.appendChild(chip(c.id, c.label)));
 
     const indexed = allVideos.map((v, i) => ({ v, i }));
-    const visible = activeStatusFilter === 'Tutti' ? indexed : indexed.filter(x => normStatus(x.v.status) === activeStatusFilter);
+    const visible = activeStatusFilter === 'Tutti' ? indexed : indexed.filter(x => !isRec(x.v) && normStatus(x.v.status) === activeStatusFilter);
+    const registrazioni = indexed.filter(x => isRec(x.v)).sort((a, b) => quandoOrdine(a.v) - quandoOrdine(b.v));
+    const passata = (v) => quandoOrdine(v) < sod(new Date()).getTime();
     calItems = visible;
 
     const vuoto = (txt) => `<div class="vuoto-p vetro">${txt}</div>`;
@@ -813,7 +833,8 @@ function renderVideoTable(allVideos, isAdmin) {
     visible.forEach(({ v: video, i: index }) => {
         const s = statusInfo(video.status);
         const row = document.createElement('div');
-        row.className = 'rc vetro'; row.style.setProperty('--c', s.color);
+        const rec = isRec(video);
+        row.className = rec ? 'rc vetro rec' : 'rc vetro'; row.style.setProperty('--c', rec ? '#DA5512' : s.color);
         if (isAdmin) row.setAttribute('draggable', 'true');
         row.innerHTML = `
             ${isAdmin ? `<span class="grip" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none">${P.grip}</svg></span>` : ''}
@@ -821,9 +842,9 @@ function renderVideoTable(allVideos, isAdmin) {
             <div class="corpo">
                 <div class="tit"><h4 class="tit-cl cl" title="${esc(video.title)}">${esc(video.title)}</h4><div class="data">${ic('calendar')}${esc(etichettaData(video))} ${relativa(video)}</div></div>
                 <div>${badgeTipo(video, isAdmin)}</div>
-                <div class="stato">${badgeStato(video, isAdmin)}${traccia(video)}</div>
+                <div class="stato">${rec ? '' : badgeStato(video, isAdmin) + traccia(video)}</div>
             </div>
-            <div class="az">${bottoneScript(video)}${isAdmin ? azioniAdmin(index) : ''}</div>`;
+            <div class="az">${rec ? '' : bottoneScript(video)}${isAdmin ? azioniAdmin(index) : ''}</div>`;
         wireQuickEditTriggers(row, video, index, allVideos, isAdmin);
         if (isAdmin) {
             row.addEventListener('dragstart', (e) => { draggedIndex = index; e.dataTransfer.effectAllowed = 'move'; row.classList.add('trasc'); });
@@ -843,9 +864,25 @@ function renderVideoTable(allVideos, isAdmin) {
         deck.appendChild(row);
     });
 
-    // 2. kanban (computer)
+    // 2. kanban (computer): le registrazioni stanno in una fascia sopra le colonne
+    if (registrazioni.length) {
+        const fascia = document.createElement('div');
+        fascia.className = 'rec-fascia vetro';
+        fascia.innerHTML = `<h4>${ic('ciak')}REC in programma</h4><div class="lista"></div>`;
+        registrazioni.forEach(({ v: video, i: index }) => {
+            const card = document.createElement('div');
+            card.className = passata(video) ? 'kc vetro s rec passata' : 'kc vetro s rec';
+            card.innerHTML = `
+                <div class="k-r1">${badgeTipo(video, isAdmin)}<span class="dt">${esc(video.date ? video.date.split(' - ')[0] : 'Da definire')}</span></div>
+                <h5 class="tit-cl cl">${esc(video.title)}</h5>
+                ${isAdmin ? `<div class="k-r3"><div class="ab">${azioniAdmin(index)}</div></div>` : ''}`;
+            wireQuickEditTriggers(card, video, index, allVideos, isAdmin);
+            fascia.querySelector('.lista').appendChild(card);
+        });
+        kanban.appendChild(fascia);
+    }
     STATUS_COLUMNS.forEach(col => {
-        const colItems = indexed.filter(x => normStatus(x.v.status) === col.id);
+        const colItems = indexed.filter(x => !isRec(x.v) && normStatus(x.v.status) === col.id);
         const colEl = document.createElement('div');
         colEl.className = 'colk vetro'; colEl.dataset.status = col.id; colEl.style.setProperty('--c', col.color);
         colEl.innerHTML = `<div class="k-h"><span>${col.icon}${col.label}</span><span class="n">${colItems.length}</span></div><div class="k-c"></div>`;
@@ -871,7 +908,7 @@ function renderVideoTable(allVideos, isAdmin) {
                 e.preventDefault(); colEl.classList.remove('dest');
                 if (draggedIndex !== null) {
                     const v = allVideos[draggedIndex], target = denormStatus(col.id);
-                    if (v.status !== target) {
+                    if (!isRec(v) && v.status !== target) {
                         v.status = target;
                         await scriviVideos(allVideos);
                         renderVideoTable(allVideos, isAdmin);
@@ -884,8 +921,14 @@ function renderVideoTable(allVideos, isAdmin) {
 
     // 3. flusso (telefono): raggruppato per stato
     const groups = activeStatusFilter === 'Tutti' ? STATUS_COLUMNS : STATUS_COLUMNS.filter(c => c.id === activeStatusFilter);
+    if (activeStatusFilter === 'Tutti' && registrazioni.length) {
+        const g = document.createElement('div'); g.className = 'stream-g'; g.style.setProperty('--c', '#DA5512');
+        g.innerHTML = `<div class="stream-h"><i></i>REC<small>${registrazioni.length}</small></div>`;
+        registrazioni.forEach(({ v: video, i: index }) => g.appendChild(cartaMobile(video, index, allVideos, isAdmin)));
+        stream.appendChild(g);
+    }
     groups.forEach(col => {
-        const items = indexed.filter(x => normStatus(x.v.status) === col.id);
+        const items = indexed.filter(x => !isRec(x.v) && normStatus(x.v.status) === col.id);
         if (!items.length) return;
         const g = document.createElement('div'); g.className = 'stream-g'; g.style.setProperty('--c', col.color);
         g.innerHTML = `<div class="stream-h"><i></i>${col.label}<small>${items.length}</small></div>`;
@@ -909,12 +952,13 @@ function renderVideoTable(allVideos, isAdmin) {
 function cartaMobile(video, index, allVideos, isAdmin) {
     const s = statusInfo(video.status);
     const el = document.createElement('div');
-    el.className = 'cm vetro'; el.style.setProperty('--c', s.color);
+    const rec = isRec(video);
+    el.className = rec ? 'cm vetro rec' : 'cm vetro'; el.style.setProperty('--c', rec ? '#DA5512' : s.color);
     el.innerHTML = `<span class="barra"></span><div class="in">
         <div class="r1"><span class="dt">${esc(etichettaData(video))} ${relativa(video)}</span>${badgeTipo(video, isAdmin)}</div>
         <h4 class="tit-cl cl">${esc(video.title)}</h4>
-        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">${badgeStato(video, isAdmin)}${traccia(video)}</div>
-        <div class="r3">${bottoneScript(video)}${isAdmin ? `<div class="ab">${azioniAdmin(index)}</div>` : ''}</div></div>`;
+        ${rec ? '' : `<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">${badgeStato(video, isAdmin)}${traccia(video)}</div>`}
+        ${rec && !isAdmin ? '' : `<div class="r3">${rec ? '<span></span>' : bottoneScript(video)}${isAdmin ? `<div class="ab">${azioniAdmin(index)}</div>` : ''}</div>`}</div>`;
     wireQuickEditTriggers(el, video, index, allVideos, isAdmin);
     return el;
 }
@@ -933,14 +977,15 @@ function renderCalendario() {
     const settimane = Math.ceil((((primoDelMese.getDay() + 6) % 7) + new Date(calY, calM + 1, 0).getDate()) / 7);   // niente riga finale vuota
     for (let k = 0; k < settimane * 7; k++) {
         const d = new Date(inizio.getFullYear(), inizio.getMonth(), inizio.getDate() + k);
-        const evs = datati.filter(x => stessoGiorno(x.p.date, d));
+        const evs = datati.filter(x => stessoGiorno(x.p.date, d)).sort((a, b) => isRec(b.v) - isRec(a.v));
         const fuori = d.getMonth() !== calM;
         const chips = evs.slice(0, 2).map(x => {
             const s = statusInfo(x.v.status);
+            if (isRec(x.v)) return `<button type="button" class="ev rec" data-i="${x.i}" ${isAdmin ? 'draggable="true"' : ''} title="${esc(x.v.title)}">${ic('ciak')}<span>${nomeRec(x.v)}</span></button>`;
             return `<button type="button" class="ev" data-i="${x.i}" style="--c:${s.color}" ${isAdmin ? 'draggable="true"' : ''} title="${esc(x.v.title)}"><span>${esc(x.v.title)}</span></button>`;
         }).join('');
         const piu = evs.length > 2 ? `<span class="piu-n">+${evs.length - 2}</span>` : '';
-        const punti = evs.slice(0, 4).map(x => `<i style="--c:${statusInfo(x.v.status).color}"></i>`).join('');
+        const punti = evs.slice(0, 4).map(x => isRec(x.v) ? '<i class="rec"></i>' : `<i style="--c:${statusInfo(x.v.status).color}"></i>`).join('');
         celle += `<div class="gg ${fuori ? 'fuori' : ''} ${stessoGiorno(d, oggi) ? 'oggi' : ''} ${calSel && stessoGiorno(d, calSel) ? 'sel' : ''}" data-d="${chiaveGiorno(d)}" role="button" tabindex="0">
             <span class="num">${d.getDate()}</span><div class="chips">${chips}${piu}</div><div class="punti">${punti}</div></div>`;
     }
@@ -955,7 +1000,7 @@ function renderCalendario() {
             <div class="cg" id="cg">${celle}</div>
         </div>
         <div class="cal-giorno" id="cal-giorno"></div>
-        ${senzaData.length ? `<div class="senza-data vetro s"><h4>Senza data o ASAP</h4><div class="lista">${senzaData.map(x => `<button type="button" class="sd" data-i="${x.i}" style="--c:${statusInfo(x.v.status).color}"><span>${esc(x.v.title)}</span><em>${x.v.date ? 'ASAP' : 'da definire'}</em></button>`).join('')}</div></div>` : ''}`;
+        ${senzaData.length ? `<div class="senza-data vetro s"><h4>Senza data o ASAP</h4><div class="lista">${senzaData.map(x => `<button type="button" class="sd" data-i="${x.i}" style="--c:${isRec(x.v) ? '#DA5512' : statusInfo(x.v.status).color}"><span>${isRec(x.v) ? 'REC · ' : ''}${esc(x.v.title)}</span><em>${x.v.date ? 'ASAP' : 'da definire'}</em></button>`).join('')}</div></div>` : ''}`;
 
     $('cm-prev').onclick = () => { calM--; if (calM < 0) { calM = 11; calY--; } renderCalendario(); };
     $('cm-next').onclick = () => { calM++; if (calM > 11) { calM = 0; calY++; } renderCalendario(); };
@@ -1003,7 +1048,7 @@ function renderGiornoSelezionato() {
     if (!calSel) { box.innerHTML = ''; return; }
     const evs = calItems.map(x => ({ ...x, p: parseData(x.v.date) })).filter(x => x.p && !x.p.asap && stessoGiorno(x.p.date, calSel));
     const titolo = `${GIORNI_FULL[(calSel.getDay() + 6) % 7]} ${calSel.getDate()} ${MESI_FULL[calSel.getMonth()]}`;
-    box.innerHTML = `<h4>${titolo} · ${evs.length} ${evs.length === 1 ? 'contenuto' : 'contenuti'}</h4>`;
+    box.innerHTML = `<h4>${titolo} · ${contaGiorno(evs, 'contenuto', 'contenuti') || '0 contenuti'}</h4>`;
     const lista = document.createElement('div');
     if (!evs.length) {
         lista.innerHTML = `<div class="vuoto-p vetro s">Niente in programma per questo giorno.</div>`;
@@ -1020,11 +1065,15 @@ function renderGiornoSelezionato() {
 }
 
 // ---------- schermata del giorno (telefono) ----------
+function contaGiorno(evs, uno, tanti) {
+    const rec = evs.filter(x => isRec(x.v)).length, n = evs.length - rec;
+    return [rec ? `${rec} REC` : '', n ? `${n} ${n === 1 ? uno : tanti}` : ''].filter(Boolean).join(' · ');
+}
 let giornoAperto = null;
 function riempiGiorno(data) {
     const evs = calItems.map(x => ({ ...x, p: parseData(x.v.date) })).filter(x => x.p && !x.p.asap && stessoGiorno(x.p.date, data)).sort((a, b) => a.p.date - b.p.date);
     $('day-titolo').innerHTML = `${GIORNI_FULL[(data.getDay() + 6) % 7]} <em>${data.getDate()} ${MESI_FULL[data.getMonth()].toLowerCase()}</em>`;
-    $('day-sotto').textContent = evs.length ? `${evs.length} ${evs.length === 1 ? 'contenuto in uscita' : 'contenuti in uscita'}` : 'Niente in programma per questo giorno';
+    $('day-sotto').textContent = contaGiorno(evs, 'contenuto in uscita', 'contenuti in uscita') || 'Niente in programma per questo giorno';
     const box = $('day-lista'); box.innerHTML = '';
     evs.forEach(x => box.appendChild(cartaMobile(x.v, x.i, currentVideos, currentIsAdmin)));
     $('day-aggiungi').hidden = !currentIsAdmin;
@@ -1052,15 +1101,16 @@ async function apriDettaglio(index) {
     $('det-righe').innerHTML = `
         <div class="det-r"><span>Stato${currentIsAdmin ? ' · tocca per cambiare' : ''}</span>${badgeStato(video, currentIsAdmin)}</div>
         <div class="det-r"><span>Avanzamento</span>${traccia(video)}</div>
-        <div class="det-r"><span>Uscita</span><b style="font-weight:600">${esc(etichettaData(video))}${quando ? ` · ${quando}` : ''}</b></div>`;
+        <div class="det-r"><span>${isRec(video) ? 'Registrazione' : 'Uscita'}</span><b style="font-weight:600">${esc(etichettaData(video))}${quando ? ` · ${quando}` : ''}</b></div>`;
+    if (isRec(video)) [...$('det-righe').children].slice(0, 2).forEach(r => r.remove());   // niente stato né avanzamento
     let az = '';
-    if (currentIsAdmin) {
+    if (currentIsAdmin && !isRec(video)) {
         const sl = slugDaLink(video.scriptLink), sc = sl ? scriptDaSlug(sl) : null;
         $('det-righe').insertAdjacentHTML('beforeend', `<div class="det-r"><span>Script</span><b style="font-weight:600;text-align:right">${sl ? esc(sc ? sc.title : sl) : 'Nessuno'}</b></div>`);
         az += `<button type="button" class="btn v" id="det-collega">${ic('link')}${sl ? 'Cambia script' : 'Collega uno script'}</button>`;
         if (sl) az += `<button type="button" class="btn v" id="det-scollega">Scollega</button>`;
     }
-    if (urlSicuro(video.scriptLink)) az += `<a class="btn v" href="${esc(urlSicuro(video.scriptLink))}" target="_blank" rel="noopener">${ic('link')}Apri lo script</a>`;
+    if (!isRec(video) && urlSicuro(video.scriptLink)) az += `<a class="btn v" href="${esc(urlSicuro(video.scriptLink))}" target="_blank" rel="noopener">${ic('link')}Apri lo script</a>`;
     if (currentIsAdmin) az += `<button type="button" class="btn" id="det-modifica">${ic('pencil')}Modifica</button>`;
     $('det-az').innerHTML = az;
     if (currentIsAdmin) $('det-modifica').onclick = () => openEditVideoModal(index, video);
@@ -1269,6 +1319,7 @@ $('form-add-video').addEventListener('submit', async (e) => {
         date: computeDateString(),
         scriptLink: $('video-script-link').value
     };
+    if (isRec(videoData)) { videoData.status = ''; videoData.scriptLink = ''; }
     try {
         const videos = await leggiVideosFreschi();                 // si riparte sempre dai dati più recenti del piano
         if (videos) {
