@@ -154,11 +154,15 @@
 
   var stick = [];
   var inizio = 0;   // quanto bisogna scorrere prima che l'apertura si fermi
+  var telefono = function () { return window.innerWidth < 900; };
+  var altoFisso = window.innerHeight, largoVisto = window.innerWidth;
+  var passato = false, daQuando = 0;   // telefono: la dissolvenza è a tempo, non segue il dito
   function misura() {
+    if (!telefono() || window.innerWidth !== largoVisto) { altoFisso = window.innerHeight; largoVisto = window.innerWidth; }
     if (sc && hero) {
       var hh = hero.offsetHeight;
       hero.style.setProperty('--hh', hh + 'px');
-      inizio = Math.max(0, hh - window.innerHeight);
+      inizio = Math.max(0, hh - altoFisso);
     }
     if (!sc || !carte.length) return;
     var gap = parseFloat(getComputedStyle(root).getPropertyValue('--gap-clienti')) || 110;
@@ -168,28 +172,49 @@
   var tick = false;
   function onScroll() {
     if (!sc || root.classList.contains('intro-wait')) return;
-    var y = window.pageYOffset, vh = window.innerHeight;
+    var mob = telefono();
+    var y = window.pageYOffset, vh = mob ? altoFisso : window.innerHeight;
     var max = document.documentElement.scrollHeight - vh;
     if (progresso) progresso.style.setProperty('--p', max > 0 ? clamp(y / max, 0, 1).toFixed(4) : 0);
 
     // dissolvenza sul posto: l'apertura sfuma restando ferma e il metodo compare nello stesso punto
     var s = Math.max(0, y - inizio);
-    if (hero) {
-      var ho = 1 - clamp(s / (vh * .28), 0, 1);
-      hero.style.setProperty('--hp', clamp(s / (vh * .9), 0, 1).toFixed(4));
-      hero.style.setProperty('--ho', ho.toFixed(4));
-      hero.classList.toggle('via', ho <= 0);
+    if (mob) {
+      // telefono: basta iniziare a scorrere e il passaggio si completa da solo (solo trasparenza, gestita dal CSS)
+      var ora = passato ? s > 4 : s > 24;
+      if (ora !== passato) {
+        passato = ora; daQuando = Date.now();
+        root.classList.toggle('passato', passato);
+        setTimeout(onScroll, 650);          // il tabellone gira a dissolvenza finita
+      }
+      if (hero) { hero.classList.remove('via'); hero.style.removeProperty('--ho'); hero.style.removeProperty('--hp'); }
+    } else {
+      root.classList.remove('passato', 'metodo-finito');
+      passato = false;
+      if (hero) {
+        var ho = 1 - clamp(s / (vh * .28), 0, 1);
+        hero.style.setProperty('--hp', clamp(s / (vh * .9), 0, 1).toFixed(4));
+        hero.style.setProperty('--ho', ho.toFixed(4));
+        hero.classList.toggle('via', ho <= 0);
+      }
     }
 
     var mo = 0;
     if (metodo) {
       var r = metodo.getBoundingClientRect();
-      var pre = vh * .45;                                    // prima compare tutto il blocco, poi le parole si accendono
-      var mp = clamp((-r.top - pre) / (r.height - vh - pre), 0, 1);
-      metodo.style.setProperty('--mp', mp.toFixed(4));
-      mo = clamp((s - vh * .2) / (vh * .22), 0, 1);
-      if (window.innerWidth < 900) mo = Math.min(mo, clamp((r.bottom - vh * .3) / (vh * .7), 0, 1));
-      metodo.style.setProperty('--mo', mo.toFixed(4));
+      var pre = vh * (mob ? .12 : .45);                      // prima compare tutto il blocco, poi le parole si accendono
+      var mp = clamp((-r.top - pre) / (r.height - vh - pre), 0, 1).toFixed(4);
+      if (metodo.style.getPropertyValue('--mp') !== mp) metodo.style.setProperty('--mp', mp);
+      if (mob) {
+        var finito = r.bottom < vh * .8;
+        root.classList.toggle('metodo-finito', finito);
+        var pronto = Date.now() - daQuando >= 600;
+        mo = (passato ? pronto : !pronto) && !finito ? 1 : 0;
+        metodo.style.removeProperty('--mo');
+      } else {
+        mo = clamp((s - vh * .2) / (vh * .22), 0, 1);
+        metodo.style.setProperty('--mo', mo.toFixed(4));
+      }
       var n = parole.length, soglia = clamp((mp - .06) / .78, 0, 1) * n;
       for (var i = 0; i < n; i++) parole[i].classList.toggle('on', i < soglia);
     }

@@ -960,3 +960,14 @@ html.intro-wait .scorri { opacity: 0; transition: none; }
 @media (max-width: 359px) { .scorri { left: 6px; padding-inline: 2px; letter-spacing: .14em; } }
 @media (prefers-reduced-motion: reduce) { .sc-tondo::before, .sc-tondo::after, .sc-tondo svg { animation: none; } }
 @media (max-width: 359px) { html.sc .metodo { gap: 22px; } html.sc .metodo h2 { font-size: 1.9rem; } html.sc .metodo-testi { gap: 14px; } html.sc .metodo-testi p { font-size: .98rem; line-height: 1.45; } }
+
+/* telefono: dissolvenza a tempo tra apertura e metodo (si muove solo la trasparenza, così non va a scatti) */
+@media (max-width: 899px) {
+  html.sc .hero { opacity: 1; transition: opacity .45s ease .12s, visibility 0s; will-change: opacity; }
+  html.sc.passato .hero { opacity: 0; visibility: hidden; transition: opacity .35s ease, visibility 0s linear .35s; }
+  html.sc .metodo-scroll { height: 222vh; }
+  html.sc .metodo-sticky { opacity: 0; transition: opacity .25s ease; will-change: opacity; }
+  html.sc.passato .metodo-sticky { opacity: 1; transition: opacity .45s ease .18s; }
+  html.sc.passato.metodo-finito .metodo-sticky { opacity: 0; transition: opacity .3s ease; }
+  html.sc.passato .sc-tondo::before, html.sc.passato .sc-tondo::after, html.sc.passato .sc-tondo svg { animation-play-state: paused; }
+}
