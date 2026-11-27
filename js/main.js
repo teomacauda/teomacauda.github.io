@@ -31,6 +31,7 @@
     if (finito) return; finito = true;
     root.classList.remove('intro-wait');   // fa comparire logo, menu e hero con le loro transizioni
     if (intro && intro.parentNode) intro.parentNode.removeChild(intro);
+    if (misura) misura();
     onScroll();
   }
   function avviaIntro() {
@@ -152,7 +153,13 @@
   }
 
   var stick = [];
+  var inizio = 0;   // quanto bisogna scorrere prima che l'apertura si fermi
   function misura() {
+    if (sc && hero) {
+      var hh = hero.offsetHeight;
+      hero.style.setProperty('--hh', hh + 'px');
+      inizio = Math.max(0, hh - window.innerHeight);
+    }
     if (!sc || !carte.length) return;
     var gap = parseFloat(getComputedStyle(root).getPropertyValue('--gap-clienti')) || 110;
     stick = carte.map(function (c) { return parseFloat(getComputedStyle(c).top) || 104; });
@@ -165,19 +172,24 @@
     var max = document.documentElement.scrollHeight - vh;
     if (progresso) progresso.style.setProperty('--p', max > 0 ? clamp(y / max, 0, 1).toFixed(4) : 0);
 
+    // dissolvenza sul posto: l'apertura sfuma restando ferma e il metodo compare nello stesso punto
+    var s = Math.max(0, y - inizio);
     if (hero) {
-      var hp = clamp(y / (vh * .9), 0, 1);
-      hero.style.setProperty('--hp', hp.toFixed(4));
-      hero.style.setProperty('--ho', clamp(1 - hp * 1.3, 0, 1).toFixed(4));   // il blocco iniziale si dissolve mentre arriva il metodo
+      var ho = 1 - clamp(s / (vh * .28), 0, 1);
+      hero.style.setProperty('--hp', clamp(s / (vh * .9), 0, 1).toFixed(4));
+      hero.style.setProperty('--ho', ho.toFixed(4));
+      hero.classList.toggle('via', ho <= 0);
     }
 
+    var mo = 0;
     if (metodo) {
       var r = metodo.getBoundingClientRect();
-      var mp = clamp(-r.top / (r.height - vh), 0, 1);
+      var pre = vh * .45;                                    // prima compare tutto il blocco, poi le parole si accendono
+      var mp = clamp((-r.top - pre) / (r.height - vh - pre), 0, 1);
       metodo.style.setProperty('--mp', mp.toFixed(4));
-      // il metodo compare dissolvendosi in entrata e sparisce dissolvendosi in uscita
-      var entra = clamp((vh * (window.innerWidth < 900 ? .35 : .62) - r.top) / (vh * .5), 0, 1), esce = clamp((r.bottom - vh * .3) / (vh * .7), 0, 1);
-      metodo.style.setProperty('--mo', Math.min(entra, esce).toFixed(4));
+      mo = clamp((s - vh * .2) / (vh * .22), 0, 1);
+      if (window.innerWidth < 900) mo = Math.min(mo, clamp((r.bottom - vh * .3) / (vh * .7), 0, 1));
+      metodo.style.setProperty('--mo', mo.toFixed(4));
       var n = parole.length, soglia = clamp((mp - .06) / .78, 0, 1) * n;
       for (var i = 0; i < n; i++) parole[i].classList.toggle('on', i < soglia);
     }
@@ -194,12 +206,16 @@
 
     // capitolo corrente
     var cur = capitoli[0];
-    capitoli.forEach(function (c) { if (c.getBoundingClientRect().top <= vh * .45) cur = c; });
+    capitoli.forEach(function (c) { if (c === metodo ? (mo > .5 || c.getBoundingClientRect().bottom < vh) : (c !== hero && c.getBoundingClientRect().top <= vh * .45)) cur = c; });
     if (cur) {
       var d = cur.getAttribute('data-cap');
       if (d !== capAttuale) { var primo = capAttuale === ''; capAttuale = d; var q = d.split('|'); if (tabNum) { tabNum.imposta(q[0], !primo); tabNome.imposta(q[1], !primo); } }
     }
   }
+  if (sc) document.querySelectorAll('a[href="#top"]').forEach(function (a) { a.addEventListener('click', function (e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); }); });
+  window.addEventListener('load', function () { misura(); onScroll(); });
+  var scorri = $('scorri');
+  if (scorri) scorri.addEventListener('click', function () { window.scrollTo({ top: sc ? inizio + window.innerHeight * .5 : hero.offsetHeight, behavior: sc ? 'smooth' : 'auto' }); });
   window.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(function () { tick = false; onScroll(); }); } }, { passive: true });
   window.addEventListener('resize', function () { misura(); onScroll(); });
   misura();
